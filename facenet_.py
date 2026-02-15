@@ -14,7 +14,12 @@ detector = MTCNN()
 known_encodings = {}
 data_path = "Computer_Batch_2022"
 
-storage = "CS2026_frame"
+storage = "CS2026_frame_facenet"
+
+for filename in os.listdir(storage):
+    file_path = os.path.join(storage, filename)
+    if os.path.isfile(file_path):
+        os.remove(file_path)
 
 inference_time_known_enc= {}
 
