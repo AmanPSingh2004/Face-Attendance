@@ -1,0 +1,151 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Model Interface</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;   /* horizontal center */
+      align-items: center;       /* vertical center */
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+    }
+
+    .container {
+      text-align: center;
+      background: #fff;
+      padding: 24px 32px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      width: 90%;
+      max-width: 480px;
+    }
+
+    video {
+      border-radius: 8px;
+    }
+
+    button {
+      margin: 8px;
+      padding: 10px 18px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    pre {
+      margin-top: 16px;
+      text-align: left;
+      background: #111;
+      color: #0f0;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 200px;
+      overflow: auto;
+      font-size: 13px;
+    }
+
+    img {
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h1>Model Interface</h1>
+
+    <video id="video" autoplay playsinline width="420"></video><br><br>
+
+    <button id="btn">Capture</button>
+    <button id="btn2" onclick="uploadImage()">Upload</button>
+
+    <br>
+    <img id="imagePreview" src="#" alt="Image Preview"
+         style="max-width: 200px; display: none;">
+
+    <pre id="output"></pre>
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const output = document.getElementById("output");
+    const imagePreview = document.getElementById("imagePreview");
+
+    async function startCam() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+
+      await new Promise(resolve => {
+        video.onloadedmetadata = () => resolve();
+      });
+      await video.play();
+    }
+
+    startCam().catch(err => {
+      output.textContent = "";
+    });
+
+    document.getElementById("btn").addEventListener("click", async () => {
+      output.textContent = "Capturing...";
+
+      if (!video.videoWidth || !video.videoHeight) {
+        output.textContent = "Camera not ready yet.";
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0);
+
+      const blob = await new Promise(resolve =>
+        canvas.toBlob(resolve, "image/jpeg", 0.9)
+      );
+
+      const fd = new FormData();
+      fd.append("file", blob, "capture.jpg");
+
+      output.textContent = "Uploading...";
+      const resp = await fetch("/api/capture", { method: "POST", body: fd });
+      const data = await resp.json();
+      output.textContent = JSON.stringify(data, null, 2);
+    });
+
+    function uploadImage() {
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = "image/*";
+
+      fileInput.onchange = async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        imagePreview.src = URL.createObjectURL(file);
+        imagePreview.style.display = "block";
+
+        const fd = new FormData();
+        fd.append("file", file);
+
+        output.textContent = "Processing";
+
+        const resp = await fetch("/api/capture", { method: "POST", body: fd });
+
+        const data = await resp.json();
+        output.textContent = JSON.stringify(data, null, 2);
+      };
+
+      fileInput.click();
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Model Interface</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+    }
+
+    .container {
+      text-align: center;
+      background: #fff;
+      padding: 24px 32px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      width: 90%;
+      max-width: 520px;
+    }
+
+    video { border-radius: 8px; }
+
+    button {
+      margin: 8px;
+      padding: 10px 18px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    /* Nice list UI */
+    .card {
+      margin-top: 16px;
+      text-align: left;
+      padding: 14px;
+      border-radius: 10px;
+      background: #fafafa;
+      border: 1px solid #e9e9e9;
+    }
+
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 18px;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 13px;
+    }
+
+    pre {
+      margin-top: 12px;
+      text-align: left;
+      background: #111;
+      color: #0f0;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 200px;
+      overflow: auto;
+      font-size: 13px;
+      display: none; /* hide by default */
+    }
+
+    img {
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Model Interface</h1>
+
+    <video id="video" autoplay playsinline width="420"></video><br><br>
+
+    <button id="btn">Capture</button>
+    <button id="btn2" onclick="uploadImage()">Upload</button>
+
+
+    <br>
+    <img id="imagePreview" src="#" alt="Image Preview"
+         style="max-width: 200px; display: none;">
+
+    <!-- Clean display -->
+    <div class="card" id="resultCard" style="display:none;">
+      <h2>Students Present</h2>
+      <div class="muted" id="countLine"></div>
+      <ul id="presentList"></ul>
+    </div>
+
+    <!-- Debug JSON -->
+
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const output = document.getElementById("output");
+    const imagePreview = document.getElementById("imagePreview");
+
+    const resultCard = document.getElementById("resultCard");
+    const presentList = document.getElementById("presentList");
+    const countLine = document.getElementById("countLine");
+
+
+    async function startCam() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+
+      await new Promise(resolve => {
+        video.onloadedmetadata = () => resolve();
+      });
+      await video.play();
+    }
+
+
+
+    startCam().catch(err => {
+      output.style.display = "block";
+      output.textContent = "Camera error: " + err.message;
+    });
+
+    // Renders clean list UI from API JSON
+    function renderAttendance(data) {
+      // IMPORTANT: adjust this key to match your backend
+      // Recommended backend return: {"students_present": present}
+      const arr =
+        data.students_present ||
+        data["Students present"] ||   // if you kept your old key with space/case
+        data["students present"] ||
+        [];
+
+      // Show card
+      resultCard.style.display = "block";
+      presentList.innerHTML = "";
+
+      const unique = Array.from(new Set(arr)).sort();
+      countLine.textContent = `Total: ${unique.length}`;
+
+      if (unique.length === 0) {
+        presentList.innerHTML = "<li>No students detected yet.</li>";
+        return;
+      }
+
+      for (const s of unique) {
+        const li = document.createElement("li");
+        li.textContent = s;
+        presentList.appendChild(li);
+      }
+    }
+
+    async function sendToApi(blobOrFile, filename="capture.jpg") {
+      const fd = new FormData();
+      fd.append("file", blobOrFile, filename);
+
+      // call API
+      const resp = await fetch("/api/capture", { method: "POST", body: fd });
+
+      // If server error, show it
+      if (!resp.ok) {
+        const txt = await resp.text();
+        output.style.display = "block";
+        output.textContent = `HTTP ${resp.status}\n` + txt;
+        return;
+      }
+
+      const data = await resp.json();
+
+      // Clean render
+      renderAttendance(data);
+
+
+    }
+
+    document.getElementById("btn").addEventListener("click", async () => {
+      if (!video.videoWidth || !video.videoHeight) {
+        output.style.display = "block";
+        output.textContent = "Camera not ready yet.";
+        return;
+      }
+
+      // capture frame
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0);
+
+      const blob = await new Promise(resolve =>
+        canvas.toBlob(resolve, "image/jpeg", 0.9)
+      );
+
+      await sendToApi(blob, "capture.jpg");
+    });
+
+    function uploadImage() {
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = "image/*";
+
+      fileInput.onchange = async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        imagePreview.src = URL.createObjectURL(file);
+        imagePreview.style.display = "block";
+
+        await sendToApi(file, file.name);
+      };
+
+      fileInput.click();
+    }
+  </script>
+</body>

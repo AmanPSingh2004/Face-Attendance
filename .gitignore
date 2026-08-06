@@ -1,0 +1,39 @@
+# Virtual environments
+.venv/
+venv/
+mp_env/
+facenet_env/
+facenet_env38/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# IDE
+.idea/
+.vscode/
+
+# Models
+*.onnx
+*.pt
+*.tflite
+*.h5
+
+# Keys
+*.pem
+
+# Datasets
+Students/
+CS_2022/
+CS_2023/
+CS_2024/
+captures/
+uploads/
+test_img/
+
+# Embeddings
+*.csv
+embeddings.json
+
+# Excel
+*.xlsx

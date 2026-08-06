@@ -1,0 +1,12 @@
+fastapi~=0.129.0
+uvicorn[standard]~=0.40.0
+pydantic~=2.12.5
+python-multipart
+
+opencv-python~=4.8.1.78
+numpy~=1.26.4
+pandas~=2.3.3
+mtcnn~=1.0.0
+tensorflow~=2.20.0
+cryptography~=46.0.5
+insightface~=0.7.3

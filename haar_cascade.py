@@ -9,7 +9,7 @@ face_cascade = cv2.CascadeClassifier(
 #
 # img = cv2.imread(os.path.join(file,"Ratan_Tata.jpeg"))
 
-img = cv2.imread('CS2026_frame.JPG')
+img = cv2.imread('23_batch1.jpeg')
 
 gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
